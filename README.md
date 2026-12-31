@@ -1,4 +1,4 @@
-# Geometric phase closure in GMTSAR (GMTSAR-CR)
+# Geometric phase nonclosure correction in GMTSAR (GMTSAR-CR)
 
 We observe a systematic variation in closure phase along the flight direction in three Sentinel-1 interferograms over the Monte Cristo Range, Nevada. The data are coregistered to a common radar grid and processed with the original pairwise formulation of [GMTSAR at revision 0dfe81df](https://github.com/gmtsar/gmtsar/tree/0dfe81dfc45beab3ed7709757b8ed11ba7b86c31) (GMTSAR-OP).
 
@@ -16,7 +16,6 @@ We modify only [phasediff.c](phasediff.c), the GMTSAR routine that forms differe
 
 The source header records additional changes to the baseline approximation and numerical checks. This unofficial research implementation is tested on Sentinel-1 data.
 
-> Use `-orbit -ref super.PRM` together. Keep the same reference PRM for every pair.
 
 ## Build
 
