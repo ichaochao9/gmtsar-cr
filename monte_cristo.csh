@@ -1,7 +1,7 @@
 #!/bin/csh -f
 # GMTSAR-CR, Sentinel-1 IW3, descending track 71. B is the stack reference.
 if ( $#argv != 4 ) then
-    echo "Usage: csh -f monte_cristo.csh raw_dir topo_shift.grd phasediff_cr new_output_dir"
+    echo "Usage: csh -f monte_cristo.csh raw_dir topo_shift.grd phasediff new_output_dir"
     echo "Use absolute paths and put GMTSAR and GMT on PATH."
     exit 2
 endif
@@ -16,7 +16,7 @@ foreach f ( "$raw" "$topo" "$exe" "$out" )
     endif
 end
 if ( ! -x "$exe" || ! -s "$topo" ) then
-    echo "Check phasediff_cr executable and radar topography"
+    echo "Check phasediff executable and radar topography"
     exit 2
 endif
 set scenes = ( S1_20200423_ALL_F3 S1_20230402_ALL_F3 S1_20230414_ALL_F3 )
