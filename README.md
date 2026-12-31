@@ -18,6 +18,15 @@ The source header records additional changes to the baseline approximation and n
 
 > Use `-orbit -ref super.PRM` together. Keep the same reference PRM for every pair.
 
+## Build
+
+Replace `gmtsar/phasediff.c` in a separate, configured GMTSAR checkout with [phasediff.c](phasediff.c). From a fresh copy of this repository, run the following in Bash with GMTSAR on PATH and `GMTSAR_SRC` pointing to that checkout.
+
+```bash
+make -C "$GMTSAR_SRC/gmtsar" phasediff
+cp "$GMTSAR_SRC/gmtsar/phasediff" .
+```
+
 ## Example data
 
 The three acquisitions span the May 15, 2020 Monte Cristo Range earthquake. Image **B** serves as the common reference.
@@ -30,14 +39,7 @@ The three acquisitions span the May 15, 2020 Monte Cristo Range earthquake. Imag
 
 **Study area** — 118.456°–117.311° W, 37.463°–38.758° N. All three pairs use the same radar grid and the 30 m Copernicus DEM.
 
-## Build and run
-
-Replace `gmtsar/phasediff.c` in a separate, configured GMTSAR checkout with [phasediff.c](phasediff.c). From a fresh copy of this repository, run the following in Bash with GMTSAR on PATH and `GMTSAR_SRC` pointing to that checkout.
-
-```bash
-make -C "$GMTSAR_SRC/gmtsar" phasediff
-cp "$GMTSAR_SRC/gmtsar/phasediff" .
-```
+## Run
 
 Place the assembled IW3 VV frames (`.xml`, `.tiff`) and precise orbits (`.EOF`) listed in [data.in](data.in) in `raw/`, and the DEM in `topo/dem.grd`. Match the frame stems to your files. Keep B first in `data.in` and as `master_image` in [config.s1a.txt](config.s1a.txt). [intf.in](intf.in) lists AB, BC and AC.
 
