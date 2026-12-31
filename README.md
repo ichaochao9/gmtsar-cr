@@ -4,7 +4,7 @@ We observe a systematic variation in closure phase along the flight direction in
 
 We trace the pattern to the geometric phase removed from each interferogram. In the pairwise calculation, AB and AC use the nominal range axis of A, while BC uses that of B. At the same coregistered pixel, the modeled range to C can therefore differ between AC and BC. These contributions need not cancel in AB + BC − AC.
 
-We modify only [phasediff.c](phasediff.c), the GMTSAR routine that forms differential interferograms. Our implementation (GMTSAR-CR) evaluates all ranges to the same ground point on the stack reference grid. Each acquisition contributes the same modeled range with opposite signs around a loop, so the geometric phase cancels. The observed closure phase can still contain scattering and processing effects.
+We modify only [phasediff.c](phasediff.c), the GMTSAR routine that forms differential interferograms. Our implementation (GMTSAR-CR) evaluates all ranges to the same ground point on the common reference grid. Each acquisition contributes the same modeled range with opposite signs around a loop, so the geometric phase cancels. The observed closure phase can still contain scattering and processing effects.
 
 ## Main improvements
 
@@ -14,13 +14,13 @@ We modify only [phasediff.c](phasediff.c), the GMTSAR routine that forms differe
 - Resample the real and imaginary components separately in the long-baseline range-shift correction.
 - Allow model phase removal without a topography grid.
 
-The source header records additional changes to the baseline approximation and numerical checks. This unofficial research implementation is tested on Sentinel-1 IW3 data.
+The source header records additional changes to the baseline approximation and numerical checks. This unofficial research implementation is tested on Sentinel-1 data.
 
 > Use `-orbit -ref super.PRM` together. Keep the same reference PRM for every pair.
 
 ## Example data
 
-The three acquisitions span the 15 May 2020 Monte Cristo Range earthquake. Image **B** serves as the stack reference.
+The three acquisitions span the May 15, 2020 Monte Cristo Range earthquake. Image **B** serves as the common reference.
 
 | Image | Acquisition date | Satellite | Relative orbit | Direction | Subswath |
 |:---:|:---|:---|:---:|:---|:---:|
