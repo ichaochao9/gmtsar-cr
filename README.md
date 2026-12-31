@@ -30,36 +30,35 @@ The three acquisitions span the May 15, 2020 Monte Cristo Range earthquake. Imag
 
 **Study area** — 118.456°–117.311° W, 37.463°–38.758° N. All three pairs use the same radar grid and the 30 m Copernicus DEM.
 
-## Build
+## Build and run
 
-### Replace the GMTSAR source file
+Replace `gmtsar/phasediff.c` in a separate, configured GMTSAR checkout with [phasediff.c](phasediff.c). From a fresh copy of this repository, run the following in Bash with GMTSAR on PATH and `GMTSAR_SRC` pointing to that checkout.
 
-From this repository, set `GMTSAR_SRC` to a separate, configured and built GMTSAR checkout. The following Bash commands back up the original source and rebuild the executable in that checkout.
+```bash
+make -C "$GMTSAR_SRC/gmtsar" phasediff
+cp "$GMTSAR_SRC/gmtsar/phasediff" .
+```
+
+Place the assembled IW3 VV frames (`.xml`, `.tiff`) and precise orbits (`.EOF`) listed in [data.in](data.in) in `raw/`, and the DEM in `topo/dem.grd`. Match the frame stems to your files. Keep B first in `data.in` and as `master_image` in [config.s1a.txt](config.s1a.txt). [intf.in](intf.in) lists AB, BC and AC.
 
 ```bash
 (
   set -e
-  src="${GMTSAR_SRC:?Set GMTSAR_SRC first}/gmtsar"
-  test ! -e "$src/phasediff.c.orig"
-  cp "$src/phasediff.c" "$src/phasediff.c.orig"
-  cp phasediff.c "$src/phasediff.c"
-  make -C "$src" phasediff
+  (cd raw && ln -s ../data.in ../topo/dem.grd . && preproc_batch_tops_esd.csh data.in dem.grd 2 1)
+
+  # Pass the same reference to phasediff for all pairs, including AC.
+  mkdir cr_bin
+  awk '$1=="phasediff" && $2=="$argv" {
+    print "    if ( -e S1_20230402_ALL_F3.LED == 0 ) ln -s ../../raw/S1_20230402_ALL_F3.LED ."
+    print "    ../../phasediff $argv -orbit -ref ../../raw/S1_20230402_ALL_F3.PRM"
+    found=1; next
+  } {print} END {exit !found}' "$(command -v intf.csh)" > cr_bin/intf.csh
+  chmod +x cr_bin/intf.csh
+  PATH="$PWD/cr_bin:$PATH" intf_tops.csh intf.in config.s1a.txt
 )
 ```
 
-Copy the rebuilt `phasediff` into a fresh project alongside [monte_cristo.csh](monte_cristo.csh) and [config.s1a.txt](config.s1a.txt). Keep the standard GMTSAR commands on PATH.
-
-## Sentinel-1 TOPS example
-
-Place one assembled IW3 VV frame per date in `raw/` (matching XML, TIFF and precise orbit files named `<stem>.xml`, `<stem>.tiff`, `<stem>.EOF`). Provide `topo/dem.grd`. Run from the project root.
-
-```csh
-csh -ef monte_cristo.csh
-```
-
-The first two `p2p_processing.csh` calls align A and C to B. Three stage-4 calls form AB, BC and AC using B as the fixed reference. A project-local copy of `intf.csh` passes `-orbit -ref` to the modified `phasediff`. The standard configuration alone does not activate these options.
-
-Output is `intf/*/phasefilt.grd` in radar coordinates. This compact p2p example replaces the batch alignment used for the archived maps. It stops before geocoding and masking.
+The local `intf.csh` leaves the installed GMTSAR scripts unchanged. The batch run produces wrapped interferograms in `intf_all/*/phasefilt.grd` before geocoding and masking.
 
 ## Observed results
 
