@@ -41,26 +41,18 @@ The three acquisitions span the May 15, 2020 Monte Cristo Range earthquake. Imag
 
 ## Run
 
-Place the assembled IW3 VV frames (`.xml`, `.tiff`) and precise orbits (`.EOF`) listed in [data.in](data.in) in `raw/`, and the DEM in `topo/dem.grd`. Match the frame stems to your files. Keep B first in `data.in` and as `master_image` in [config.s1a.txt](config.s1a.txt). [intf.in](intf.in) lists AB, BC and AC.
+In `intf.csh`, replace `phasediff $argv` with the following line. The link makes the reference orbit available even for AC.
 
-```bash
-(
-  set -e
-  (cd raw && ln -s ../data.in ../topo/dem.grd . && preproc_batch_tops_esd.csh data.in dem.grd 2 1)
-
-  # Pass the same reference to phasediff for all pairs, including AC.
-  mkdir cr_bin
-  awk '$1=="phasediff" && $2=="$argv" {
-    print "    if ( -e S1_20230402_ALL_F3.LED == 0 ) ln -s ../../raw/S1_20230402_ALL_F3.LED ."
-    print "    ../../phasediff $argv -orbit -ref ../../raw/S1_20230402_ALL_F3.PRM"
-    found=1; next
-  } {print} END {exit !found}' "$(command -v intf.csh)" > cr_bin/intf.csh
-  chmod +x cr_bin/intf.csh
-  PATH="$PWD/cr_bin:$PATH" intf_tops.csh intf.in config.s1a.txt
-)
+```csh
+ln -sf ../../raw/S1_20230402_ALL_F3.LED . && ../../phasediff $argv -orbit -ref ../../raw/S1_20230402_ALL_F3.PRM
 ```
 
-The local `intf.csh` leaves the installed GMTSAR scripts unchanged. The batch run produces wrapped interferograms in `intf_all/*/phasefilt.grd` before geocoding and masking.
+Place [data.in](data.in), the IW3 VV XML/TIFF files and precise orbits in `raw/`. Make the same DEM available as `raw/dem.grd` and `topo/dem.grd`. Run from the project root with [intf.in](intf.in) and [config.s1a.txt](config.s1a.txt).
+
+```bash
+(cd raw && preproc_batch_tops_esd.csh data.in dem.grd 2 1)
+intf_tops.csh intf.in config.s1a.txt
+```
 
 ## Observed results
 
