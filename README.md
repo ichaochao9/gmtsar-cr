@@ -47,60 +47,19 @@ From this repository, set `GMTSAR_SRC` to a separate, configured and built GMTSA
 )
 ```
 
-After a successful build, copy the rebuilt executable into this repository with `cp "$GMTSAR_SRC/gmtsar/phasediff" ./phasediff`. To restore the original, copy the backup back to `phasediff.c` and rebuild. The source and executable retain their original names. The workflow calls the local binary with `-orbit -ref super.PRM`.
+Copy the rebuilt `phasediff` into a fresh project alongside [monte_cristo.csh](monte_cristo.csh) and [config.s1a.txt](config.s1a.txt). Keep the standard GMTSAR commands on PATH.
 
-### Build a separate executable
+## Sentinel-1 TOPS example
 
-Start with a built GMTSAR source tree and the corresponding GMT development files. Set `GMTSAR_SRC` to the repository root and `GMT_PREFIX` to the GMT installation prefix. Adjust the include and library paths for your installation.
+Place one assembled IW3 VV frame per date in `raw/` (matching XML, TIFF and precise orbit files named `<stem>.xml`, `<stem>.tiff`, `<stem>.EOF`). Provide `topo/dem.grd`. Run from the project root.
 
-```bash
-gcc -O2 -I"$GMTSAR_SRC/gmtsar" -I"$GMT_PREFIX/include/gmt" \
-    phasediff.c "$GMTSAR_SRC/gmtsar/libgmtsar.a" \
-    -L"$GMT_PREFIX/lib" -lgmt -lm -o phasediff
+```csh
+csh -ef monte_cristo.csh
 ```
 
-## Run the Sentinel-1 TOPS stack
+The first two `p2p_processing.csh` calls align A and C to B. Three stage-4 calls form AB, BC and AC using B as the fixed reference. A project-local copy of `intf.csh` passes `-orbit -ref` to the modified `phasediff`. The standard configuration alone does not activate these options.
 
-Run [run_tops.csh](run_tops.csh) from the repository root. It uses one stack with B (2 April 2023) first in `data.in`. Independent pairwise registration would change the experiment. The original workflow uses local wrappers for frame assembly and ESD alignment. This example substitutes the upstream GMTSAR commands and selects only the three study dates.
-
-### Inputs
-
-Place the following six Sentinel-1 IW SLC archives and three matching POEORB files together with a geographic `dem.grd` covering the frames in one input directory. These are the product names from the experiment.
-
-```text
-S1B_IW_SLC__1SDV_20200423T135025_20200423T135055_021272_0285FE_124D.zip
-S1B_IW_SLC__1SDV_20200423T135053_20200423T135121_021272_0285FE_8064.zip
-S1B_OPER_AUX_POEORB_OPOD_20200513T110751_V20200422T225942_20200424T005942.EOF
-
-S1A_IW_SLC__1SDV_20230402T135133_20230402T135200_047918_05C21E_6B3D.zip
-S1A_IW_SLC__1SDV_20230402T135158_20230402T135225_047918_05C21E_E034.zip
-S1A_OPER_AUX_POEORB_OPOD_20230422T080818_V20230401T225942_20230403T005942.EOF
-
-S1A_IW_SLC__1SDV_20230414T135133_20230414T135200_048093_05C80D_A38E.zip
-S1A_IW_SLC__1SDV_20230414T135158_20230414T135225_048093_05C80D_07BD.zip
-S1A_OPER_AUX_POEORB_OPOD_20230504T080845_V20230413T225942_20230415T005942.EOF
-
-```
-
-### Commands
-
-Put GMTSAR (including its C shell scripts), GMT 6, Ghostscript, C shell and unzip on PATH. Use absolute paths without spaces. The working directory must not exist. Allow space for the unpacked products, aligned SLCs and full-resolution interferograms.
-
-```bash
-csh -f run_tops.csh /absolute/input /absolute/new_work
-```
-
-1. Unpack the two slices per date. Run `create_frame_tops.csh SAFE_filelist orbit.EOF pins.ll vv` in acquisition order within each date. The two pins are (−117.328660, 38.595144) and (−118.444148, 37.645680) in longitude and latitude.
-2. Link the IW3 VV XML and TIFF files and the precise orbits in `F3/raw`. Run `preproc_batch_tops_esd.csh data.in dem.grd 2 1` to preprocess and coregister the stack using median ESD.
-3. [prepare_topo.csh](prepare_topo.csh) projects the DEM and applies the separate topographic shift used in the test.
-4. [monte_cristo.csh](monte_cristo.csh) prepares pair-specific PRMs with `SAT_baseline` and calls the modified `phasediff` for AB, BC and AC with the same reference PRM.
-5. Convert the complex components to GMT native binary floats for `filter.csh`. The driver reads the four filter parameters from [config.s1a.txt](config.s1a.txt), giving `filter.csh ref.PRM rep.PRM 200 2 8 2`. The remaining settings document the test environment.
-
-### Outputs
-
-Under `results_CR`, each pair contains real.grd, imag.grd, phase.grd and filtered/phasefilt.grd. The driver computes wrap(AB + BC − AC) separately before and after filtering in closure.grd and closure_filtered.grd. These radar grids have different sampling and orientation. The maps below additionally use complex geocoding, masking and phase referencing.
-
-The driver has been checked with mock GMTSAR commands and synthetic GMT grids. A full run with the original SLCs remains unverified. The observations below come from the archived experiment.
+Output is `intf/*/phasefilt.grd` in radar coordinates. This compact p2p example replaces the batch alignment used for the archived maps. It stops before geocoding and masking.
 
 ## Observed results
 

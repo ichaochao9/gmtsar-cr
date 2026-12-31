@@ -1,18 +1,18 @@
   
 proc_stage = 1
-skip_stage = 
+skip_stage = 4,5,6
 skip_master = 0
 num_patches = 
 earth_radius =
 near_range = 
 fd1 = 
-spec_div = 0
+spec_div = 1
 spec_mode = 1
 region_cut =
 geometric_coreg = 0
 topo_phase = 1
 topo_interp_mode = 0
-shift_topo = 0
+shift_topo = 1
 switch_master = 0
 filter_wavelength = 200
 dec_factor = 2 

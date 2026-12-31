@@ -1,60 +1,30 @@
-#!/bin/csh -f
-# GMTSAR-CR, Sentinel-1 IW3, descending track 71. B is the stack reference.
-if ( $#argv != 4 ) then
-    echo "Usage: csh -f monte_cristo.csh raw_dir topo_shift.grd phasediff new_output_dir"
-    echo "Use absolute paths and put GMTSAR and GMT on PATH."
-    exit 2
-endif
-set raw = "$argv[1]"
-set topo = "$argv[2]"
-set exe = "$argv[3]"
-set out = "$argv[4]"
-foreach f ( "$raw" "$topo" "$exe" "$out" )
-    if ( "$f" !~ /* ) then
-        echo "Absolute path required for $f"
-        exit 2
-    endif
-end
-if ( ! -x "$exe" || ! -s "$topo" ) then
-    echo "Check phasediff executable and radar topography"
-    exit 2
-endif
-set scenes = ( S1_20200423_ALL_F3 S1_20230402_ALL_F3 S1_20230414_ALL_F3 )
-foreach s ( $scenes )
-    foreach ext ( PRM SLC LED )
-        if ( ! -s "$raw/$s.$ext" ) then
-            echo "Missing $raw/$s.$ext"
-            exit 2
-        endif
-    end
-end
-mkdir "$out" || exit 1
-set first = ( 1 2 1 )
-set second = ( 2 3 3 )
-set pairs = ( AB BC AC )
-foreach k ( 1 2 3 )
-    set pair = $pairs[$k]
-    mkdir "$out/$pair" || exit 1
-    cd "$out/$pair" || exit 1
-    foreach s ( $scenes )
-        cp "$raw/$s.PRM" . || exit 1
-        ln -s "$raw/$s.SLC" . || exit 1
-        ln -s "$raw/$s.LED" . || exit 1
-    end
-    cp "$scenes[2].PRM" super.PRM || exit 1
-    set i = $first[$k]
-    set j = $second[$k]
-    set a = "$scenes[$i].PRM"
-    set b = "$scenes[$j].PRM"
-    SAT_baseline "$a" "$b" > pair.txt || exit 1
-    SAT_baseline "$a" "$a" > self.txt || exit 1
-    grep -q baseline_start pair.txt || exit 1
-    tail -n 9 pair.txt >> "$b" || exit 1
-    grep height self.txt >> "$a" || exit 1
-    echo "GMTSAR-CR $pair $a $b"
-    "$exe" "$a" "$b" -topo "$topo" -real real.grd -imag imag.grd -orbit -ref super.PRM || exit 1
-    gmt grdmath imag.grd real.grd HYPOT 0 NAN 0 MUL imag.grd real.grd ATAN2 ADD = phase.grd || exit 1
-end
-cd "$out" || exit 1
-# Wrap AB + BC - AC. Exclude zero-amplitude samples before interpreting phase.
-gmt grdmath AB/phase.grd BC/phase.grd ADD AC/phase.grd SUB DUP SIN EXCH COS ATAN2 = closure.grd || exit 1
+#!/bin/csh -ef
+# Run in a fresh project with raw/, topo/dem.grd, phasediff and config.s1a.txt.
+if ( -e SLC || -e intf || -e cr_bin || ! -x ./phasediff ) exit 1
+set a = raw/s1b-iw3-slc-vv-20200423*.xml
+set b = raw/s1a-iw3-slc-vv-20230402*.xml
+set c = raw/s1a-iw3-slc-vv-20230414*.xml
+set A = $a:t:r
+set B = $b:t:r
+set C = $c:t:r
+set ref = S1_20230402_`echo $B | cut -c25-30`_F3
+
+# Coregister both secondaries to B. Reuse B and its radar topography.
+mkdir cr_bin
+sed 's/^skip_master = .*/skip_master = 1/;s/^skip_stage = .*/skip_stage = 3,4,5,6/' config.s1a.txt > cr_bin/align.cfg
+sed 's/^proc_stage = .*/proc_stage = 4/;s/^skip_stage = .*/skip_stage = 5,6/' config.s1a.txt > cr_bin/intf.cfg
+p2p_processing.csh S1_TOPS $B $A config.s1a.txt
+p2p_processing.csh S1_TOPS $B $C cr_bin/align.cfg
+if ( ! -s topo/topo_shift.grd || ! -s SLC/$ref.PRM ) exit 1
+
+# Pass CR options locally. AC also needs the LED of B.
+set driver = `which intf.csh`
+awk '$1=="phasediff" && $2=="$argv" {print "    if ( -e $CR_REF.LED == 0 ) ln -s ../../SLC/$CR_REF.LED ."; print "    phasediff $argv -orbit -ref ../../SLC/$CR_REF.PRM"; next} {print}' "$driver" > cr_bin/intf.csh
+grep -q -- '-orbit -ref' cr_bin/intf.csh
+chmod +x cr_bin/intf.csh
+setenv CR_REF $ref
+set path = ( $cwd/cr_bin $cwd $path )
+rehash
+p2p_processing.csh S1_TOPS $A $B cr_bin/intf.cfg
+p2p_processing.csh S1_TOPS $B $C cr_bin/intf.cfg
+p2p_processing.csh S1_TOPS $A $C cr_bin/intf.cfg
