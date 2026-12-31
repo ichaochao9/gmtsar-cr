@@ -54,6 +54,14 @@ Place [data.in](data.in), the IW3 VV XML/TIFF files and precise orbits in `raw/`
 intf_tops.csh intf.in config.s1a.txt
 ```
 
+**One-command alternative.** With the stock `intf.csh`, use [run_cr.csh](run_cr.csh) instead of the manual steps above. After building `phasediff`, place the IW3 VV files and orbits in `raw/` and the DEM in `topo/dem.grd`. From the project root, run
+
+```bash
+csh -f run_cr.csh
+```
+
+The script runs coregistration, interferogram formation and filtering in a new directory. Wrapped phases are written to `results_CR/intf_all/*/phasefilt.grd`.
+
 ## Observed results
 
 The broad curvature in the original closure map largely disappears with GMTSAR-CR. The peak-to-peak variation of the mean closure profile along azimuth decreases from **1.181 to 0.053 rad**. Both rows use the same color scales.
