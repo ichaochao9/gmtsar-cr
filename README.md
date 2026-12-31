@@ -16,7 +16,6 @@ We modify only [phasediff.c](phasediff.c), the GMTSAR routine that forms differe
 
 The source header records additional changes to the baseline approximation and numerical checks. This unofficial research implementation is tested on Sentinel-1 data.
 
-
 ## Build
 
 Replace `gmtsar/phasediff.c` in a separate, configured GMTSAR checkout with [phasediff.c](phasediff.c). From a fresh copy of this repository, run the following in Bash with GMTSAR on PATH and `GMTSAR_SRC` pointing to that checkout.
