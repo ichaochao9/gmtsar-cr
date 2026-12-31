@@ -1,35 +1,38 @@
-# GMTSAR-CR
+# Geometric phase closure in GMTSAR (GMTSAR-CR)
 
-GMTSAR-CR is a research modification of [GMTSAR](https://github.com/gmtsar/gmtsar) for computing geometric phase on a common reference grid in Sentinel-1 InSAR stacks. It includes a modified `phasediff.c`, a C shell workflow and a comparison with the original model. It is an independent research contribution and is not an official GMTSAR release.
+We observe a systematic variation in closure phase along the flight direction in three Sentinel-1 interferograms over the Monte Cristo Range, Nevada. The data are coregistered to a common radar grid and processed with the original pairwise formulation of [GMTSAR at revision 0dfe81df](https://github.com/gmtsar/gmtsar/tree/0dfe81dfc45beab3ed7709757b8ed11ba7b86c31) (GMTSAR-OP).
 
-## Monte Cristo Range, Nevada
+We trace the pattern to the geometric phase removed from each interferogram. In the pairwise calculation, AB and AC use the nominal range axis of A, while BC uses that of B. At the same coregistered pixel, the modeled range to C can therefore differ between AC and BC. These contributions need not cancel in AB + BC − AC.
 
-The two examples use the same Sentinel-1 IW3 acquisitions on descending track 71. A is 23 April 2020 (S1B), B is 2 April 2023 (S1A, stack reference), and C is 14 April 2023 (S1A). The study area extends from 118.4556°W to 117.3111°W and from 37.4625°N to 38.7583°N.
+We modify only [phasediff.c](phasediff.c), the GMTSAR routine that forms differential interferograms. Our implementation (GMTSAR-CR) evaluates all ranges to the same ground point on the stack reference grid. Each acquisition contributes the same modeled range with opposite signs around a loop, so the geometric phase cancels. The observed closure phase can still contain scattering and processing effects.
 
-![Three interferograms and their closure for the original pairwise model and the common-reference model](comparison.jpg)
+## Main improvements
 
-| Processing example | Spatial RMS of centered closure | Peak-to-peak variation of the mean azimuth profile |
-|---|---:|---:|
-| GMTSAR-OP · original pairwise model | 0.375 rad | 1.181 rad |
-| GMTSAR-CR · common reference grid | 0.183 rad | 0.053 rad |
+- Use a single reference PRM to define the target for every pair in the stack.
+- Use precise orbit state vectors to solve for the zero-Doppler time at midrange on each azimuth line, avoiding interpolation of baseline parameters from three positions.
+- Correct the sampling indices for topography and model phase grids and guard against unsupported line offsets.
+- Resample the real and imaginary components separately in the long-baseline range-shift correction.
+- Allow model phase removal without a topography grid.
 
-The maps show archived observations after filtering and complex geocoding. Each pair map uses the CR result as its constant phase reference. Closure is computed independently from the original pair phases as wrap(AB + BC − AC), then centered by its circular mean on the common mask. The RMS uses all 3,316,444 common pixels. The ±1.5 rad limit applies only to the closure color scale. [Download the 10-km strip means](profiles.csv). The broad azimuthal trend decreases substantially in this example. Local residuals remain.
+The source header records additional changes to the baseline approximation and numerical checks. This unofficial research implementation is tested on Sentinel-1 IW3 data.
 
-Contains modified Copernicus Sentinel data (2020, 2023). Terrain background from the Copernicus DEM.
+> Use `-orbit -ref super.PRM` together. Keep the same reference PRM for every pair.
 
-## Principle
+## Example data
 
-For each reference pixel, the model assigns one slant range to each acquisition. With a fixed target and consistent orbit and timing conventions, the modeled range differences satisfy
+The three acquisitions span the 15 May 2020 Monte Cristo Range earthquake. Image **B** serves as the stack reference.
 
-```text
-d_AB + d_BC - d_AC = (R_B - R_A) + (R_C - R_B) - (R_C - R_A) = 0.
-```
+| Image | Acquisition date | Satellite | Relative orbit | Direction | Subswath |
+|:---:|:---|:---|:---:|:---|:---:|
+| A | 2020-04-23 | Sentinel-1B | 71 | Descending | IW3 |
+| B | 2023-04-02 | Sentinel-1A | 71 | Descending | IW3 |
+| C | 2023-04-14 | Sentinel-1A | 71 | Descending | IW3 |
 
-This identity applies to the geometric model. Observed closure can still vary with scattering and processing. The implementation uses precise orbit information and solves for observation times at midrange on each azimuth line. Tests cover Sentinel-1 IW3 data.
+**Study area** — 118.456°–117.311° W, 37.463°–38.758° N. All three pairs use the same radar grid and the 30 m Copernicus DEM.
 
 ## Build
 
-The study uses [GMTSAR revision 0dfe81df](https://github.com/gmtsar/gmtsar/tree/0dfe81dfc45beab3ed7709757b8ed11ba7b86c31) as the original comparison version. Start with a built GMTSAR source tree and the corresponding GMT development files. Set `GMTSAR_SRC` to the repository root and `GMT_PREFIX` to the GMT installation prefix. Adjust the include and library paths for your installation.
+Start with a built GMTSAR source tree and the corresponding GMT development files. Set `GMTSAR_SRC` to the repository root and `GMT_PREFIX` to the GMT installation prefix. Adjust the include and library paths for your installation.
 
 ```bash
 gcc -O2 -I"$GMTSAR_SRC/gmtsar" -I"$GMT_PREFIX/include/gmt" \
@@ -60,19 +63,21 @@ csh -f monte_cristo.csh "$RAW" "$TOPO" "$PWD/phasediff_cr" "$PWD/results_CR"
 
 The commands cover differential interferogram formation and raw closure. The archived maps additionally use multilooking (8 range, 2 azimuth), filtering, complex geocoding, masking and phase referencing. The raw inputs and downstream processing are not bundled. The script has been smoke-tested with synthetic grids. The observations come from the original processing runs.
 
-## Single-pair example
+## Observed results
 
-Use prepared, coregistered SLCs and pair-specific PRMs with the usual GMTSAR baseline and height metadata. Each PRM must point to its corresponding orbit file through `led_file`. Use a radar-coordinate topography grid consistent with the stack reference. Run each pair in a separate working directory with fresh output names.
+The broad curvature in the original closure map largely disappears with GMTSAR-CR. The peak-to-peak variation of the mean closure profile along azimuth decreases from **1.181 to 0.053 rad**. Both rows use the same color scales.
 
-```bash
-./phasediff_cr A.PRM B.PRM -topo topo_shift.grd \
-    -orbit -ref super.PRM -real real_AB.grd -imag imag_AB.grd
-```
+![Three interferograms and their closure for the original pairwise model and the common-reference model](comparison.jpg)
 
-For BC and AC, change the pair and output names while keeping the same `super.PRM` and topography. Using `-orbit` alone retains the pair master's range reference. 
+| Method | Spatial RMS of centered closure | Peak-to-peak variation of the mean azimuth profile |
+|---|---:|---:|
+| GMTSAR-OP · original pairwise model | 0.375 rad | 1.181 rad |
+| GMTSAR-CR · common reference grid | 0.183 rad | 0.053 rad |
+
+The maps show archived observations after filtering and complex geocoding. Each pair map uses the CR result as its constant phase reference. Closure is computed independently from the original pair phases as wrap(AB + BC − AC), then centered by its circular mean on the common mask. The RMS uses all 3,316,444 common pixels. The ±1.5 rad limit applies only to the closure color scale. [Download the 10-km strip means](profiles.csv).
+
+Contains modified Copernicus Sentinel data (2020, 2023). Terrain background from the Copernicus DEM.
 
 ## Attribution and license
 
-The original authors and modification history appear in the source header. The July 2026 modifications include the orbit and common-reference calculations, changes to the pairwise range approximation, and corrections to grid indexing and complex resampling. The scientific interpretation of the individual changes in the historical fix log is separate from the closure identity above.
-
-Distributed under the GNU General Public License, version 3. See [LICENSE.TXT](LICENSE.TXT) and the [upstream repository](https://github.com/gmtsar/gmtsar).
+The original GMTSAR authors and modification history are listed in the source header. This project is distributed under the [GNU General Public License v3](LICENSE.TXT).
