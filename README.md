@@ -65,9 +65,7 @@ The broad curvature in the original closure map largely disappears with GMTSAR-C
 | GMTSAR-OP · original pairwise model | 1.181 rad |
 | GMTSAR-CR · common reference grid | 0.053 rad |
 
-The maps show archived observations after filtering and complex geocoding. Each pair map uses the CR result as its constant phase reference. Closure is computed independently from the original pair phases as wrap(AB + BC − AC), then centered by its circular mean on the common mask. The profile uses circular means in 10-km strips along azimuth. The ±1.5 rad limit applies only to the closure color scale.
-
-Contains modified Copernicus Sentinel data (2020, 2023). Terrain background from the Copernicus DEM.
+The maps show archived observations after filtering and complex geocoding.
 
 ## Attribution and license
 
